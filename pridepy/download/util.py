@@ -24,23 +24,33 @@ def flatten_relative_paths(relative_paths: List[str]) -> List[str]:
     before the final extension (``run.raw`` -> ``run_1.raw``).
 
     Suffixing is decided by the *sorted* source paths so the mapping is
-    deterministic across runs (independent of disk state or input order),
-    keeping skip-if-downloaded and resume stable. The returned list is
-    positionally aligned with ``relative_paths`` so callers can zip it back to
-    their records.
+    deterministic across runs for the same source set (independent of disk
+    state or input order), keeping skip-if-downloaded and resume stable.
+    Literal basenames from ``relative_paths`` are reserved upfront so a
+    generated suffix never collides with another input file's literal basename.
+    The returned list is positionally aligned with ``relative_paths`` so
+    callers can zip it back to their records.
     """
     assigned: Dict[str, str] = {}
     seen_basenames: Dict[str, int] = {}
+    reserved = {
+        os.path.basename((source or "").lstrip("/")) for source in relative_paths
+    }
     # Decide names in sorted-source order so the result is deterministic.
     for source in sorted(relative_paths):
         basename = os.path.basename((source or "").lstrip("/"))
         count = seen_basenames.get(basename, 0)
         if count == 0:
             assigned[source] = basename
+            seen_basenames[basename] = 1
         else:
             stem, ext = os.path.splitext(basename)
-            assigned[source] = f"{stem}_{count}{ext}"
-        seen_basenames[basename] = count + 1
+            candidate = f"{stem}_{count}{ext}"
+            while candidate in reserved:
+                count += 1
+                candidate = f"{stem}_{count}{ext}"
+            assigned[source] = candidate
+            seen_basenames[basename] = count + 1
     return [assigned[source] for source in relative_paths]
 
 

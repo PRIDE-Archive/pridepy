@@ -37,3 +37,32 @@ class TestFlattenRelativePaths(TestCase):
 
     def test_leading_slash_is_stripped(self):
         assert flatten_relative_paths(["/raw/a.raw"]) == ["a.raw"]
+
+    def test_generated_suffix_skips_existing_literal_basename(self):
+        # Literal x_1.raw after colliding x.raw in sorted order.
+        forward = flatten_relative_paths(["a/x.raw", "b/x.raw", "c/x_1.raw"])
+        assert forward == ["x.raw", "x_2.raw", "x_1.raw"]
+
+        # Same mapping when input order is reversed.
+        reversed_result = flatten_relative_paths(["c/x_1.raw", "b/x.raw", "a/x.raw"])
+        assert reversed_result == ["x_1.raw", "x_2.raw", "x.raw"]
+
+        # Literal x_1.raw before colliding x.raw in sorted order.
+        literal_first = flatten_relative_paths(["a/x_1.raw", "b/x.raw", "c/x.raw"])
+        assert literal_first == ["x_1.raw", "x.raw", "x_2.raw"]
+
+    def test_generated_suffix_skips_consecutive_literal_basenames(self):
+        paths = ["a/x.raw", "b/x.raw", "c/x.raw", "d/x_1.raw", "e/x_2.raw"]
+        result = flatten_relative_paths(paths)
+        assert result == ["x.raw", "x_3.raw", "x_4.raw", "x_1.raw", "x_2.raw"]
+        assert len(set(result)) == len(paths)
+
+    def test_generated_suffix_collision_without_extension_and_multi_dot(self):
+        assert flatten_relative_paths(["a/README", "b/README", "c/README_1"]) == [
+            "README",
+            "README_2",
+            "README_1",
+        ]
+        assert flatten_relative_paths(
+            ["a/data.tar.gz", "b/data.tar.gz", "c/data.tar_1.gz"]
+        ) == ["data.tar.gz", "data.tar_2.gz", "data.tar_1.gz"]
